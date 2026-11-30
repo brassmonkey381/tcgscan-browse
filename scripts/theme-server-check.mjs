@@ -286,6 +286,10 @@ configure(undefined);
   assert.deepEqual(query.filterCards(rows, query.parseQuery('theme:forest'), () => 0), [], '(c) theme-only miss');
   assert.deepEqual(query.filterCards(rows, query.withoutTheme(query.parseQuery('theme:forest')), () => 0).map((c) => c.id),
     ['3', '1', '2', '4'], '(c) nothing local: every row, input order');
+  // trainer: is an artwork namespace (data project b59e379): the qualified tag, never a name word.
+  assert.deepEqual(query.parseQuery('trainer:misty').fields, [{ key: 'theme', value: 'trainer:misty' }], '(c) trainer:misty is a theme field');
+  assert.deepEqual(query.parseQuery('trainer:misty').words, [], '(c) trainer:misty is no name word');
+  assert.deepEqual(query.parseQuery('-trainer:misty').fields, [{ key: 'theme', value: '-trainer:misty' }], '(c) -trainer:misty excludes the tag');
   console.log('(c) filterCards: ok');
 }
 
