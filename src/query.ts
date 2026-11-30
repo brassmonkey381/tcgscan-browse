@@ -136,6 +136,9 @@ const ART_NAMESPACES = new Set([
   // qualified token (theme_word_regex, migration 49), in search_cards and theme_search alike.
   // No Pokémon card carries the tag, so on Pokémon it still matches nothing, as the bare word did.
   'character',
+  // The cameo sheet's Trainers tab (data project b59e379, TCG-043) ships trainer:<slug>,
+  // qualified only (red and blue are colours), so trainer:misty is the way to that tag.
+  'trainer',
 ]);
 
 /** Kept as a name for the negation branch below; it is the same set now (migration 49). */
