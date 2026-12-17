@@ -531,6 +531,15 @@ interface CatalogBrowserProps {
    */
   pickCardsLabel?: string;
   /**
+   * "Add all N cards to a binder" over a card result (a search, a set, similar cards): every match
+   * in the order shown, under the language bound, facets and sort. A local list is whole already;
+   * a server search is drained page by page first. At most `addAllMax` (default 1000), in order;
+   * `total` is how many matched. Omit to hide the row. (michi MIC-091)
+   */
+  onAddAllResults?: (cardIds: string[], cards: CatalogCard[], total: number) => void;
+  /** The most cards one "Add all" hands over (default 1000). */
+  addAllMax?: number;
+  /**
    * App-supplied per-card action list for the tap sheet. Receives the browser's
    * `BrowserBuiltins` (findSimilar / viewSet / viewIllustrator, each present only when
    * applicable) so the app composes
@@ -857,6 +866,8 @@ export function CatalogBrowser({
   onPickVUnion,
   onPickCards,
   pickCardsLabel,
+  onAddAllResults,
+  addAllMax = 1000,
   pickCardsActions,
   bigSelection = false,
   cardActions,
@@ -1969,6 +1980,37 @@ export function CatalogBrowser({
       ? coldSearch && !serverClamped && serverCards.length < serverTotal
       : visibleCount < data.length || (themeServerActive && !themeNeedsAll && themeMore);
   const loadingMore = serverLoading || themeLoading;
+  // ADD ALL (michi MIC-091). A server search with pages still to fetch counts its total; a themed
+  // secondary game still paging lazily is left out (its rows are not all known).
+  const addAllDrains = coldSearch && (serverPaged || !localView) && !serverClamped && serverCards.length < serverTotal;
+  const addAllOwnedCut = !!ownedIds && effParsed.owned != null;
+  const addAllTotal = addAllDrains && !addAllOwnedCut ? Math.max(serverTotal, filteredCards.length) : filteredCards.length;
+  const addAllOn = !!onAddAllResults && isCardLevel && !(themeServerActive && themeMore) && addAllTotal >= 2;
+  const addAllCap = Math.max(1, addAllMax);
+  const [addAllBusy, setAddAllBusy] = useState(false);
+  const runAddAll = async () => {
+    if (!onAddAllResults || addAllBusy) return;
+    let list: CatalogCard[] = filteredCards;
+    if (addAllDrains) {
+      setAddAllBusy(true);
+      try {
+        const rows = [...serverCards];
+        let offset = serverOffset.current;
+        while (rows.length < Math.min(serverTotal, addAllCap)) {
+          const page = await searchCards(effParsed, { limit: PAGE_SIZE, offset, facets: selection, languages: langArg, toolbar: pokeToolbar });
+          if (page.failed || !page.cards.length) break;
+          rows.push(...page.cards);
+          offset += page.cards.length;
+        }
+        list = addAllOwnedCut ? rows.filter((c) => ownedIds!.has(c.id) === effParsed.owned) : rows;
+      } finally {
+        setAddAllBusy(false);
+      }
+    }
+    const seen = new Set<string>();
+    const cards = list.filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true))).slice(0, addAllCap);
+    onAddAllResults(cards.map((c) => c.id), cards, addAllTotal);
+  };
   // The viewport, from the list's own events, so a content-size change can tell whether the end
   // is already in view. Offsets are in the list's coordinates whatever the host does around it.
   const listOffset = useRef(0);
@@ -3441,6 +3483,24 @@ export function CatalogBrowser({
           </Pressable>
         ) : null}
       </View>
+
+      {addAllOn && !analyticsView && !selecting && !headerAway ? (
+        <Pressable
+          onPress={() => void runAddAll()}
+          disabled={addAllBusy}
+          style={[styles.addAll, addAllBusy && { opacity: 0.6 }]}
+          role="button"
+          accessibilityLabel={addAllTotal > addAllCap ? `Add the first ${addAllCap} of ${addAllTotal} cards to a binder` : `Add all ${addAllTotal} cards to a binder`}
+          testID="browse-add-all">
+          <Text style={styles.addAllText} numberOfLines={1}>
+            {addAllBusy
+              ? `Gathering ${count(Math.min(addAllTotal, addAllCap))} cards…`
+              : addAllTotal > addAllCap
+                ? `Add the first ${count(addAllCap)} to a binder`
+                : `Add all ${count(addAllTotal)} cards to a binder`}
+          </Text>
+        </Pressable>
+      ) : null}
 
       {analyticsView ? (
         <ScrollView style={styles.list} contentContainerStyle={styles.analyticsContent}>
@@ -5186,6 +5246,8 @@ function makeStyles(t: BrowseTheme, taxTileHeight: number) {
     meterCount: { fontSize: 15, fontWeight: '700', color: t.text },
     meterHint: { fontSize: 12, color: t.subtext },
     footer: { paddingTop: 4 },
+    addAll: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, marginBottom: 6, borderRadius: 999, borderWidth: 1, borderColor: t.border },
+    addAllText: { fontSize: 14, fontWeight: '600', color: t.link },
     loadMore: { alignSelf: 'center', marginTop: 8, marginBottom: 4, paddingVertical: 9, paddingHorizontal: 18, borderRadius: 999, borderWidth: 1, borderColor: t.border },
     loadMoreText: { fontSize: 13, fontWeight: '600', color: t.link },
     // series/set grid tiles

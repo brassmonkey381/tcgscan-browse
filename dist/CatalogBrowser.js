@@ -357,7 +357,7 @@ export function describeExpansions(list, shown = 4, prefix = 'Also searching:') 
     });
     return `${prefix} ${parts.join('; ')}`;
 }
-export function CatalogBrowser({ catalog, selectedCardId, onPickCard, onPickVUnion, onPickCards, pickCardsLabel, pickCardsActions, bigSelection = false, cardActions, quickAction, onCardTap, onOpenCard, footer, analytics, analyticsLocked, theme: themeProp, cardTileWidth = TARGET_TILE_W, taxTileHeight = TAX_TILE_H, initialSimilar, languages: languagesProp, showLanguageToggle = true, lockedFeatures, onLockedFeature, cardSize: cardSizeProp, onCardSizeChange, overlayTopInset = 0, renderSheetDone, featureRowLead, compactHeader = false, headless = false, dock = false, dockExtra, resultsAsPages = false, explainEmpty = false, moreCardActions, layout, onColorSearch, onThemeSearch, onSimilarWordsEvent, colorSearchLabel = 'Tri-Color Search', themeSearchLabel = 'Theme Search', themeSearchBusy = false, themeServer, themeTools: themeToolsProp, ownedIds, }) {
+export function CatalogBrowser({ catalog, selectedCardId, onPickCard, onPickVUnion, onPickCards, pickCardsLabel, onAddAllResults, addAllMax = 1000, pickCardsActions, bigSelection = false, cardActions, quickAction, onCardTap, onOpenCard, footer, analytics, analyticsLocked, theme: themeProp, cardTileWidth = TARGET_TILE_W, taxTileHeight = TAX_TILE_H, initialSimilar, languages: languagesProp, showLanguageToggle = true, lockedFeatures, onLockedFeature, cardSize: cardSizeProp, onCardSizeChange, overlayTopInset = 0, renderSheetDone, featureRowLead, compactHeader = false, headless = false, dock = false, dockExtra, resultsAsPages = false, explainEmpty = false, moreCardActions, layout, onColorSearch, onThemeSearch, onSimilarWordsEvent, colorSearchLabel = 'Tri-Color Search', themeSearchLabel = 'Theme Search', themeSearchBusy = false, themeServer, themeTools: themeToolsProp, ownedIds, }) {
     const theme = useMemo(() => resolveTheme(themeProp), [themeProp]);
     // Card-tile size step (scales `cardTileWidth`). Seeded from the app's global `cardSize` prop when
     // given, else the session-sticky browseState. The toolbar toggle overrides locally; when the
@@ -1374,6 +1374,40 @@ export function CatalogBrowser({ catalog, selectedCardId, onPickCard, onPickVUni
         ? coldSearch && !serverClamped && serverCards.length < serverTotal
         : visibleCount < data.length || (themeServerActive && !themeNeedsAll && themeMore);
     const loadingMore = serverLoading || themeLoading;
+    // ADD ALL (michi MIC-091). A server search with pages still to fetch counts its total; a themed
+    // secondary game still paging lazily is left out (its rows are not all known).
+    const addAllDrains = coldSearch && (serverPaged || !localView) && !serverClamped && serverCards.length < serverTotal;
+    const addAllOwnedCut = !!ownedIds && effParsed.owned != null;
+    const addAllTotal = addAllDrains && !addAllOwnedCut ? Math.max(serverTotal, filteredCards.length) : filteredCards.length;
+    const addAllOn = !!onAddAllResults && isCardLevel && !(themeServerActive && themeMore) && addAllTotal >= 2;
+    const addAllCap = Math.max(1, addAllMax);
+    const [addAllBusy, setAddAllBusy] = useState(false);
+    const runAddAll = async () => {
+        if (!onAddAllResults || addAllBusy)
+            return;
+        let list = filteredCards;
+        if (addAllDrains) {
+            setAddAllBusy(true);
+            try {
+                const rows = [...serverCards];
+                let offset = serverOffset.current;
+                while (rows.length < Math.min(serverTotal, addAllCap)) {
+                    const page = await searchCards(effParsed, { limit: PAGE_SIZE, offset, facets: selection, languages: langArg, toolbar: pokeToolbar });
+                    if (page.failed || !page.cards.length)
+                        break;
+                    rows.push(...page.cards);
+                    offset += page.cards.length;
+                }
+                list = addAllOwnedCut ? rows.filter((c) => ownedIds.has(c.id) === effParsed.owned) : rows;
+            }
+            finally {
+                setAddAllBusy(false);
+            }
+        }
+        const seen = new Set();
+        const cards = list.filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true))).slice(0, addAllCap);
+        onAddAllResults(cards.map((c) => c.id), cards, addAllTotal);
+    };
     // The viewport, from the list's own events, so a content-size change can tell whether the end
     // is already in view. Offsets are in the list's coordinates whatever the host does around it.
     const listOffset = useRef(0);
@@ -2339,7 +2373,11 @@ export function CatalogBrowser({ catalog, selectedCardId, onPickCard, onPickVUni
                                     const src = findCard(sid);
                                     const uri = cardThumbUrl(sid, 245);
                                     return (_jsx(Pressable, { style: styles.similarThumb, onPress: () => src && setActionCard(src), children: uri ? (_jsx(Image, { source: { uri }, style: styles.cardImage, contentFit: "contain", cachePolicy: "memory-disk", recyclingKey: sid, transition: 80 })) : (_jsx(View, { style: styles.cardImageFallback, children: _jsx(Text, { style: styles.cardImageFallbackText, children: src?.name?.slice(0, 1) ?? '?' }) })) }, sid));
-                                }) })] })) : seriesId ? (selectControl || analyticsTabs ? (tabsOwnLine ? (_jsxs(_Fragment, { children: [_jsx(Breadcrumb, { styles: styles, crumbs: crumbs }), _jsxs(View, { style: styles.metaRow, children: [selecting ? _jsx(View, {}) : analyticsTabs, _jsx(View, { style: styles.metaEnd, children: selectControl })] })] })) : (_jsxs(View, { style: styles.metaRow, children: [_jsx(Breadcrumb, { styles: styles, crumbs: crumbs }), _jsxs(View, { style: styles.metaEnd, children: [selectControl, selecting ? null : analyticsTabs] })] }))) : (_jsx(Breadcrumb, { styles: styles, crumbs: crumbs }))) : taxBarOn || compactHeader ? null : (_jsxs(Text, { style: styles.meta, children: [series.length, " series"] })), searching && lockNotice ? (_jsx(Pressable, { onPress: () => onLockedFeature?.(isLocked(lockedFeatures, 'sortByValue') ? 'sortByValue' : 'priceFilter'), style: styles.lockNoticeRow, children: _jsx(Text, { style: styles.lockNotice, numberOfLines: 2, children: lockNotice }) })) : null] }), analyticsView ? (_jsx(ScrollView, { style: styles.list, contentContainerStyle: styles.analyticsContent, children: analyticsLocked ? (
+                                }) })] })) : seriesId ? (selectControl || analyticsTabs ? (tabsOwnLine ? (_jsxs(_Fragment, { children: [_jsx(Breadcrumb, { styles: styles, crumbs: crumbs }), _jsxs(View, { style: styles.metaRow, children: [selecting ? _jsx(View, {}) : analyticsTabs, _jsx(View, { style: styles.metaEnd, children: selectControl })] })] })) : (_jsxs(View, { style: styles.metaRow, children: [_jsx(Breadcrumb, { styles: styles, crumbs: crumbs }), _jsxs(View, { style: styles.metaEnd, children: [selectControl, selecting ? null : analyticsTabs] })] }))) : (_jsx(Breadcrumb, { styles: styles, crumbs: crumbs }))) : taxBarOn || compactHeader ? null : (_jsxs(Text, { style: styles.meta, children: [series.length, " series"] })), searching && lockNotice ? (_jsx(Pressable, { onPress: () => onLockedFeature?.(isLocked(lockedFeatures, 'sortByValue') ? 'sortByValue' : 'priceFilter'), style: styles.lockNoticeRow, children: _jsx(Text, { style: styles.lockNotice, numberOfLines: 2, children: lockNotice }) })) : null] }), addAllOn && !analyticsView && !selecting && !headerAway ? (_jsx(Pressable, { onPress: () => void runAddAll(), disabled: addAllBusy, style: [styles.addAll, addAllBusy && { opacity: 0.6 }], role: "button", accessibilityLabel: addAllTotal > addAllCap ? `Add the first ${addAllCap} of ${addAllTotal} cards to a binder` : `Add all ${addAllTotal} cards to a binder`, testID: "browse-add-all", children: _jsx(Text, { style: styles.addAllText, numberOfLines: 1, children: addAllBusy
+                        ? `Gathering ${count(Math.min(addAllTotal, addAllCap))} cards…`
+                        : addAllTotal > addAllCap
+                            ? `Add the first ${count(addAllCap)} to a binder`
+                            : `Add all ${count(addAllTotal)} cards to a binder` }) })) : null, analyticsView ? (_jsx(ScrollView, { style: styles.list, contentContainerStyle: styles.analyticsContent, children: analyticsLocked ? (
                 // Gated (e.g. guest): the app-supplied CTA replaces the analytics panels.
                 analyticsLocked) : catalog && analyticsScope === 'set' && setId ? (_jsx(SetAnalytics, { catalog: catalog, setId: setId, onOpenCard: openCard, theme: theme })) : catalog && analyticsScope === 'series' && seriesId ? (_jsx(SeriesAnalytics, { catalog: catalog, seriesId: seriesId, onOpenCard: openCard, theme: theme })) : null })) : paged ? (_jsxs(ScrollView, { style: styles.list, contentContainerStyle: [styles.pagedContent, !padPages && styles.pagedContentTop], testID: "results-pages", onLayout: (e) => {
                     const h = Math.round(e.nativeEvent.layout.height);
@@ -3108,6 +3146,8 @@ function makeStyles(t, taxTileHeight) {
         meterCount: { fontSize: 15, fontWeight: '700', color: t.text },
         meterHint: { fontSize: 12, color: t.subtext },
         footer: { paddingTop: 4 },
+        addAll: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, marginBottom: 6, borderRadius: 999, borderWidth: 1, borderColor: t.border },
+        addAllText: { fontSize: 14, fontWeight: '600', color: t.link },
         loadMore: { alignSelf: 'center', marginTop: 8, marginBottom: 4, paddingVertical: 9, paddingHorizontal: 18, borderRadius: 999, borderWidth: 1, borderColor: t.border },
         loadMoreText: { fontSize: 13, fontWeight: '600', color: t.link },
         // series/set grid tiles

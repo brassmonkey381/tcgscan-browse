@@ -70,6 +70,15 @@ interface CatalogBrowserProps {
      */
     pickCardsLabel?: string;
     /**
+     * "Add all N cards to a binder" over a card result (a search, a set, similar cards): every match
+     * in the order shown, under the language bound, facets and sort. A local list is whole already;
+     * a server search is drained page by page first. At most `addAllMax` (default 1000), in order;
+     * `total` is how many matched. Omit to hide the row. (michi MIC-091)
+     */
+    onAddAllResults?: (cardIds: string[], cards: CatalogCard[], total: number) => void;
+    /** The most cards one "Add all" hands over (default 1000). */
+    addAllMax?: number;
+    /**
      * App-supplied per-card action list for the tap sheet. Receives the browser's
      * `BrowserBuiltins` (findSimilar / viewSet / viewIllustrator, each present only when
      * applicable) so the app composes
@@ -383,5 +392,5 @@ export type SimilarWordsEvent = {
 };
 /** "Also searching: trash, junk, litter (+12)" — one clause per widened word. */
 export declare function describeExpansions(list: readonly SimilarExpansion[], shown?: number, prefix?: string): string;
-export declare function CatalogBrowser({ catalog, selectedCardId, onPickCard, onPickVUnion, onPickCards, pickCardsLabel, pickCardsActions, bigSelection, cardActions, quickAction, onCardTap, onOpenCard, footer, analytics, analyticsLocked, theme: themeProp, cardTileWidth, taxTileHeight, initialSimilar, languages: languagesProp, showLanguageToggle, lockedFeatures, onLockedFeature, cardSize: cardSizeProp, onCardSizeChange, overlayTopInset, renderSheetDone, featureRowLead, compactHeader, headless, dock, dockExtra, resultsAsPages, explainEmpty, moreCardActions, layout, onColorSearch, onThemeSearch, onSimilarWordsEvent, colorSearchLabel, themeSearchLabel, themeSearchBusy, themeServer, themeTools: themeToolsProp, ownedIds, }: CatalogBrowserProps): import("react").JSX.Element;
+export declare function CatalogBrowser({ catalog, selectedCardId, onPickCard, onPickVUnion, onPickCards, pickCardsLabel, onAddAllResults, addAllMax, pickCardsActions, bigSelection, cardActions, quickAction, onCardTap, onOpenCard, footer, analytics, analyticsLocked, theme: themeProp, cardTileWidth, taxTileHeight, initialSimilar, languages: languagesProp, showLanguageToggle, lockedFeatures, onLockedFeature, cardSize: cardSizeProp, onCardSizeChange, overlayTopInset, renderSheetDone, featureRowLead, compactHeader, headless, dock, dockExtra, resultsAsPages, explainEmpty, moreCardActions, layout, onColorSearch, onThemeSearch, onSimilarWordsEvent, colorSearchLabel, themeSearchLabel, themeSearchBusy, themeServer, themeTools: themeToolsProp, ownedIds, }: CatalogBrowserProps): import("react").JSX.Element;
 export {};
