@@ -1,3 +1,4 @@
+import type React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { BrowseTheme } from './theme';
@@ -107,6 +108,12 @@ export interface MultiSelectButtonProps {
   disabled?: boolean;
   onPress?: () => void;
   accessibilityLabel?: string;
+  /**
+   * 'row' (0.9.105): the secondary-button look shared with "Add all" and Clear in a results row
+   * (SECONDARY_ROW_BUTTON) while idle; ON keeps the solid `selectFill` with `accentText` ink, as
+   * the pill does (owner: "can turn dark blue when highlighted on"). Default 'pill', the look above.
+   */
+  variant?: 'pill' | 'row';
 }
 
 /** Labels used by the kit's own select control. */
@@ -123,10 +130,22 @@ export function MultiSelectButton({
   disabled,
   onPress,
   accessibilityLabel,
+  variant = 'pill',
 }: MultiSelectButtonProps) {
+  const text = on ? onLabel ?? multiSelectOnLabel(count) : label;
+  if (variant === 'row') {
+    const ink = on ? t.accentText : t.text;
+    return (
+      <SecondaryButton theme={t} on={on} fill={on ? selectFill(t) : undefined} onPress={onPress} disabled={disabled} accessibilityLabel={accessibilityLabel} aria-pressed={on}>
+        <SelectGlyph color={ink} />
+        <Text style={[row.text, { color: ink }]} numberOfLines={1}>
+          {text}
+        </Text>
+      </SecondaryButton>
+    );
+  }
   const fill = selectFill(t);
   const ink = on ? t.accentText : t.text;
-  const text = on ? onLabel ?? multiSelectOnLabel(count) : label;
   return (
     <Pressable
       onPress={onPress}
@@ -148,6 +167,100 @@ export function MultiSelectButton({
     </Pressable>
   );
 }
+
+/**
+ * THE SECONDARY ROW BUTTON (owner, 2026-12-21, michi MIC-091: Add all, Select and Clear in the
+ * results row "uniform ... like a secondary button row", no accent fill). 36px drawn, `hitSlop` 4
+ * makes the touch area 44px. Idle: 1px `border` outline, `text` ink, no fill. Pressed: `selected`
+ * tint. ON with `fill` (Select in select mode): that solid fill. ON without: `selected` tint and a
+ * 2px `link` outline. Disabled: 0.45.
+ */
+export const SECONDARY_ROW_BUTTON = {
+  height: 36,
+  hitSlop: 4,
+  paddingHorizontal: 12,
+  borderWidth: 1,
+  onBorderWidth: 2,
+  borderRadius: 999,
+  gap: 5,
+  fontSize: 13,
+  fontWeight: '700' as const,
+  lineHeight: 16,
+  disabledOpacity: 0.45,
+};
+
+export interface SecondaryButtonProps {
+  theme: BrowseTheme;
+  on?: boolean;
+  /** The ON look as a solid fill (Select uses selectFill) instead of the tint and outline. */
+  fill?: string;
+  onPress?: () => void;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+  'aria-pressed'?: boolean;
+  testID?: string;
+  /** Lets the button give up width before its neighbours do. */
+  shrink?: boolean;
+  children: React.ReactNode;
+}
+
+/** One button of a secondary row (see SECONDARY_ROW_BUTTON). Children: an optional glyph and a Text. */
+export function SecondaryButton({ theme: t, on = false, fill, onPress, disabled, accessibilityLabel, testID, shrink, children, ...aria }: SecondaryButtonProps) {
+  const S = SECONDARY_ROW_BUTTON;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled || !onPress}
+      role="button"
+      aria-pressed={aria['aria-pressed']}
+      aria-disabled={disabled || undefined}
+      accessibilityLabel={accessibilityLabel}
+      testID={testID}
+      hitSlop={S.hitSlop}
+      style={({ pressed }) => [
+        row.base,
+        shrink ? row.shrink : null,
+        on && fill
+          ? { backgroundColor: fill, borderColor: fill, opacity: pressed ? 0.7 : 1 }
+          : on
+          ? { backgroundColor: t.selected, borderColor: t.link, borderWidth: S.onBorderWidth, paddingHorizontal: S.paddingHorizontal - (S.onBorderWidth - S.borderWidth) }
+          : { backgroundColor: pressed ? t.selected : 'transparent', borderColor: t.border },
+        disabled ? row.disabled : null,
+      ]}>
+      {children}
+    </Pressable>
+  );
+}
+
+/** Text inside a SecondaryButton, in its idle ink. */
+export function SecondaryButtonText({ theme: t, children, on = false }: { theme: BrowseTheme; children: React.ReactNode; on?: boolean }) {
+  return (
+    <Text style={[row.text, { color: on ? t.link : t.text }]} numberOfLines={1}>
+      {children}
+    </Text>
+  );
+}
+
+const row = StyleSheet.create({
+  base: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SECONDARY_ROW_BUTTON.gap,
+    height: SECONDARY_ROW_BUTTON.height,
+    paddingHorizontal: SECONDARY_ROW_BUTTON.paddingHorizontal,
+    borderWidth: SECONDARY_ROW_BUTTON.borderWidth,
+    borderRadius: SECONDARY_ROW_BUTTON.borderRadius,
+  },
+  shrink: { flexShrink: 1, minWidth: 0 },
+  text: {
+    fontSize: SECONDARY_ROW_BUTTON.fontSize,
+    fontWeight: SECONDARY_ROW_BUTTON.fontWeight,
+    lineHeight: SECONDARY_ROW_BUTTON.lineHeight,
+    flexShrink: 1,
+  },
+  disabled: { opacity: SECONDARY_ROW_BUTTON.disabledOpacity },
+});
 
 /**
  * The pill's metrics. Slim (2px + 1px border around a 16px line, 22px tall) so it sits in the

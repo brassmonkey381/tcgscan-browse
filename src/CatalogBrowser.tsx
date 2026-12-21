@@ -130,7 +130,7 @@ import { resolveTheme, tileShadow as baseTileShadow, type BrowseTheme } from './
 import { ThemeFilterBar, type ThemeTypeGroup } from './ThemeFilterBar';
 import { PixelGlyph, QuickScreen, isPlusLabel } from './QuickGlyph';
 import { count } from './counts';
-import { MultiSelectButton } from './SelectButton';
+import { MultiSelectButton, SecondaryButton, SecondaryButtonText } from './SelectButton';
 import { SORT_DEFAULT_DIR } from './query';
 
 /** Animated.delay for a LOOP: the stock delay is a timing with isInteraction true, which on web
@@ -540,6 +540,24 @@ interface CatalogBrowserProps {
   /** The most cards one "Add all" hands over (default 1000). */
   addAllMax?: number;
   /**
+   * The words on the "Add all" button: `n` cards it would hand over (at most `addAllMax`) of
+   * `total` matches. Default "Add all N cards to a binder" / "Add the first N to a binder". (0.9.105)
+   */
+  addAllLabel?: (n: number, total: number, compact: boolean) => string;
+  /**
+   * Put "Add all" in the results row, in place of the count line, beside Select and Clear,
+   * instead of on its own row under it. The count is in the button's label then; the row shows
+   * the count line as before whenever there is nothing to add. Default false. (michi MIC-091, 0.9.105)
+   */
+  addAllInRow?: boolean;
+  /**
+   * Add all, Select, Clear (and Cancel / Retry) in the results row as ONE secondary button style
+   * (SelectButton.tsx SECONDARY_ROW_BUTTON): outlined, 36px drawn with a 44px touch area, no accent
+   * fill; Select's ON state is a tint with a 2px link outline. Default false: the text links and the
+   * solid select pill as before. (michi MIC-091, 0.9.105)
+   */
+  secondaryRow?: boolean;
+  /**
    * App-supplied per-card action list for the tap sheet. Receives the browser's
    * `BrowserBuiltins` (findSimilar / viewSet / viewIllustrator, each present only when
    * applicable) so the app composes
@@ -868,6 +886,9 @@ export function CatalogBrowser({
   pickCardsLabel,
   onAddAllResults,
   addAllMax = 1000,
+  addAllLabel,
+  addAllInRow = false,
+  secondaryRow = false,
   pickCardsActions,
   bigSelection = false,
   cardActions,
@@ -1987,6 +2008,17 @@ export function CatalogBrowser({
   const addAllTotal = addAllDrains && !addAllOwnedCut ? Math.max(serverTotal, filteredCards.length) : filteredCards.length;
   const addAllOn = !!onAddAllResults && isCardLevel && !(themeServerActive && themeMore) && addAllTotal >= 2;
   const addAllCap = Math.max(1, addAllMax);
+  const addAllN = Math.min(addAllTotal, addAllCap);
+  const [metaRowW, setMetaRowW] = useState(0);
+  const fullWords = addAllLabel ? addAllLabel(addAllN, addAllTotal, false) : '';
+  // The full words, unless the row is too narrow for them beside Select and Clear (about 7.2px a
+  // character at 13px bold, the buttons' padding, and ~150px for Select, Clear and the gaps).
+  const addAllCompact = !!addAllLabel && addAllInRow && metaRowW > 0 && fullWords.length * 7.2 + 24 + 150 > metaRowW;
+  const addAllWords = addAllLabel
+    ? addAllCompact ? addAllLabel(addAllN, addAllTotal, true) : fullWords
+    : addAllTotal > addAllCap
+      ? `Add the first ${count(addAllCap)} to a binder`
+      : `Add all ${count(addAllTotal)} cards to a binder`;
   const [addAllBusy, setAddAllBusy] = useState(false);
   const runAddAll = async () => {
     if (!onAddAllResults || addAllBusy) return;
@@ -2689,6 +2721,39 @@ export function CatalogBrowser({
   // there as the only filled button in the chrome: the text links (Sort & filter, Clear) and the
   // outline chips (S/M/L) are settings; this one starts something.
   const selecting = multiSelectMode || selectedIds.length > 0;
+  // "Add all": on its own row under the context line, or (addAllInRow) in that line in place of
+  // the count, when the line is a results count (a search or similar cards). A set's breadcrumb
+  // keeps its own line, so there it stays on its own row.
+  const addAllShown = addAllOn && !analyticsView && !selecting && !headerAway;
+  const addAllRowHost = (searching && !(compactHeader && headerFolded)) || (!!similarTo && similarCards.length > 0);
+  const addAllButton = (inRow: boolean) => inRow && secondaryRow ? (
+    <SecondaryButton theme={theme} onPress={() => void runAddAll()} disabled={addAllBusy} accessibilityLabel={addAllWords} testID="browse-add-all" shrink>
+      <SecondaryButtonText theme={theme}>{addAllBusy ? `Gathering ${count(addAllN)} cards…` : addAllWords}</SecondaryButtonText>
+    </SecondaryButton>
+  ) : (
+    <Pressable
+      onPress={() => void runAddAll()}
+      disabled={addAllBusy}
+      style={[inRow ? styles.addAllInRow : styles.addAll, addAllBusy && { opacity: 0.6 }]}
+      role="button"
+      accessibilityLabel={addAllWords}
+      testID="browse-add-all">
+      <Text style={[styles.addAllText, inRow && styles.addAllTextInRow]} numberOfLines={inRow ? 2 : 1}>
+        {addAllBusy ? `Gathering ${count(addAllN)} cards…` : addAllWords}
+      </Text>
+    </Pressable>
+  );
+  /** Clear / Cancel / Retry in a results row: a text link, or (secondaryRow) the secondary button. */
+  const rowLink = (label: string, onPress: () => void) =>
+    secondaryRow ? (
+      <SecondaryButton theme={theme} onPress={onPress} accessibilityLabel={label}>
+        <SecondaryButtonText theme={theme}>{label}</SecondaryButtonText>
+      </SecondaryButton>
+    ) : (
+      <Pressable onPress={onPress} hitSlop={8} role="button">
+        <Text style={styles.clear}>{label}</Text>
+      </Pressable>
+    );
   const selectControl =
     canMultiSelect && isCardLevel && !analyticsView ? (
       selecting ? (
@@ -2697,24 +2762,21 @@ export function CatalogBrowser({
               picks the pill is solid but inert (the hint says why), never dimmed. */}
           <MultiSelectButton
             theme={theme}
+            variant={secondaryRow ? 'row' : 'pill'}
             on
             count={selectedIds.length}
             onLabel={selectedIds.length < 2 ? undefined : `Continue with ${count(selectedIds.length)}`}
             onPress={selectedIds.length < 2 ? undefined : () => setMultiOpen(true)}
           />
-          <Pressable
-            onPress={() => {
-              setMultiSelectMode(false);
-              clearSelection();
-            }}
-            hitSlop={8}
-            role="button">
-            <Text style={styles.clear}>Cancel</Text>
-          </Pressable>
+          {rowLink('Cancel', () => {
+            setMultiSelectMode(false);
+            clearSelection();
+          })}
         </>
       ) : (
         <MultiSelectButton
           theme={theme}
+          variant={secondaryRow ? 'row' : 'pill'}
           on={false}
           onPress={() => setMultiSelectMode(true)}
           accessibilityLabel="Select multiple cards"
@@ -3345,9 +3407,12 @@ export function CatalogBrowser({
           with Sets | Analytics at its end. It names what the grid under it is, so it sits on it.
         */}
         {searching && !(compactHeader && headerFolded) ? (
-          <View style={styles.metaRow}>
+          <View style={styles.metaRow} onLayout={(e) => setMetaRowW(Math.round(e.nativeEvent.layout.width))}>
             {/* Echo the PARSED query, not the raw text, the user sees exactly how
-                their input was interpreted and can tweak it precisely. */}
+                their input was interpreted and can tweak it precisely. With addAllInRow the
+                button takes this place: its label carries the count, and the box above shows
+                the query. */}
+            {addAllInRow && addAllShown ? addAllButton(true) : (
             <Text style={styles.meta} numberOfLines={1}>
               {themeServerActive
                 ? // The theme meter: the server's count (theme + words + frame + type), with the
@@ -3367,19 +3432,19 @@ export function CatalogBrowser({
               {queryEcho ? ` · ${queryEcho}` : ''}
               {foldSummary ? ` · ${foldSummary}` : ''}
             </Text>
-            <View style={styles.metaEnd}>
+            )}
+            <View style={[styles.metaEnd, secondaryRow && styles.metaEndRow]}>
               {selectControl}
               {/* While selecting, Clear steps aside: the count and Continue need the width. */}
               {!selecting ? (
-                <Pressable onPress={() => onChangeQuery('')} hitSlop={8}>
-                  <Text style={styles.clear}>Clear</Text>
-                </Pressable>
+                rowLink('Clear', () => onChangeQuery(''))
               ) : null}
             </View>
           </View>
         ) : similarTo ? (
           <View style={styles.similarBar}>
-            <View style={styles.metaRow}>
+            <View style={styles.metaRow} onLayout={(e) => setMetaRowW(Math.round(e.nativeEvent.layout.width))}>
+              {addAllInRow && addAllShown ? addAllButton(true) : (
               <Text style={styles.meta} numberOfLines={1}>
                 {similarTo.injected
                   ? similarCards.length > 0
@@ -3393,17 +3458,14 @@ export function CatalogBrowser({
                       ? 'Finding similar cards…'
                       : 'No similar cards found.'}
               </Text>
+              )}
               <View style={styles.metaEnd}>
                 {similarCards.length > 0 ? selectControl : null}
                 {!similarTo.injected && !similarBusy && similarCards.length === 0 ? (
-                  <Pressable onPress={() => runSimilar(similarSteps)} hitSlop={8}>
-                    <Text style={styles.clear}>Retry</Text>
-                  </Pressable>
+                  rowLink('Retry', () => runSimilar(similarSteps))
                 ) : null}
                 {!selecting ? (
-                  <Pressable onPress={clearSimilar} hitSlop={8}>
-                    <Text style={styles.clear}>Clear</Text>
-                  </Pressable>
+                  rowLink('Clear', clearSimilar)
                 ) : null}
               </View>
             </View>
@@ -3484,23 +3546,7 @@ export function CatalogBrowser({
         ) : null}
       </View>
 
-      {addAllOn && !analyticsView && !selecting && !headerAway ? (
-        <Pressable
-          onPress={() => void runAddAll()}
-          disabled={addAllBusy}
-          style={[styles.addAll, addAllBusy && { opacity: 0.6 }]}
-          role="button"
-          accessibilityLabel={addAllTotal > addAllCap ? `Add the first ${addAllCap} of ${addAllTotal} cards to a binder` : `Add all ${addAllTotal} cards to a binder`}
-          testID="browse-add-all">
-          <Text style={styles.addAllText} numberOfLines={1}>
-            {addAllBusy
-              ? `Gathering ${count(Math.min(addAllTotal, addAllCap))} cards…`
-              : addAllTotal > addAllCap
-                ? `Add the first ${count(addAllCap)} to a binder`
-                : `Add all ${count(addAllTotal)} cards to a binder`}
-          </Text>
-        </Pressable>
-      ) : null}
+      {addAllShown && !(addAllInRow && addAllRowHost) ? addAllButton(false) : null}
 
       {analyticsView ? (
         <ScrollView style={styles.list} contentContainerStyle={styles.analyticsContent}>
@@ -5198,6 +5244,7 @@ function makeStyles(t: BrowseTheme, taxTileHeight: number) {
     menuDone: { alignItems: 'center', paddingVertical: 8, borderRadius: 9, backgroundColor: t.accent },
     menuDoneText: { fontSize: 13, fontWeight: '700', color: t.accentText },
     metaEnd: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    metaEndRow: { gap: 6, flexShrink: 0 },
     chipRow: { gap: 6, paddingRight: 8 },
     chip: {
       paddingHorizontal: 10,
@@ -5247,6 +5294,10 @@ function makeStyles(t: BrowseTheme, taxTileHeight: number) {
     meterHint: { fontSize: 12, color: t.subtext },
     footer: { paddingTop: 4 },
     addAll: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, marginBottom: 6, borderRadius: 999, borderWidth: 1, borderColor: t.border },
+    // In the results row: shrinks before Select and Clear do, so they keep their places.
+    addAllInRow: { flexShrink: 1, minHeight: 44, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: t.border },
+    // Two lines at most rather than an ellipsis: on a 320 px phone the count must still show.
+    addAllTextInRow: { fontSize: 13, lineHeight: 16, textAlign: 'center' },
     addAllText: { fontSize: 14, fontWeight: '600', color: t.link },
     loadMore: { alignSelf: 'center', marginTop: 8, marginBottom: 4, paddingVertical: 9, paddingHorizontal: 18, borderRadius: 999, borderWidth: 1, borderColor: t.border },
     loadMoreText: { fontSize: 13, fontWeight: '600', color: t.link },

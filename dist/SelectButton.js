@@ -90,16 +90,78 @@ const glyph = StyleSheet.create({
 export function multiSelectOnLabel(count) {
     return `${count} selected · tap 2+`;
 }
-export function MultiSelectButton({ theme: t, on, count = 0, onLabel, label = 'Select', disabled, onPress, accessibilityLabel, }) {
+export function MultiSelectButton({ theme: t, on, count = 0, onLabel, label = 'Select', disabled, onPress, accessibilityLabel, variant = 'pill', }) {
+    const text = on ? onLabel ?? multiSelectOnLabel(count) : label;
+    if (variant === 'row') {
+        const ink = on ? t.accentText : t.text;
+        return (_jsxs(SecondaryButton, { theme: t, on: on, fill: on ? selectFill(t) : undefined, onPress: onPress, disabled: disabled, accessibilityLabel: accessibilityLabel, "aria-pressed": on, children: [_jsx(SelectGlyph, { color: ink }), _jsx(Text, { style: [row.text, { color: ink }], numberOfLines: 1, children: text })] }));
+    }
     const fill = selectFill(t);
     const ink = on ? t.accentText : t.text;
-    const text = on ? onLabel ?? multiSelectOnLabel(count) : label;
     return (_jsxs(Pressable, { onPress: onPress, disabled: disabled || !onPress, role: "button", "aria-pressed": on, "aria-disabled": disabled || undefined, accessibilityLabel: accessibilityLabel, hitSlop: 8, style: ({ pressed }) => [
             pill.base,
             on ? { backgroundColor: fill, borderColor: fill } : { backgroundColor: 'transparent', borderColor: t.border },
             disabled ? pill.disabled : pressed ? pill.pressed : null,
         ], children: [_jsx(SelectGlyph, { color: ink }), _jsx(Text, { style: [pill.text, { color: ink }], numberOfLines: 1, children: text })] }));
 }
+/**
+ * THE SECONDARY ROW BUTTON (owner, 2026-12-21, michi MIC-091: Add all, Select and Clear in the
+ * results row "uniform ... like a secondary button row", no accent fill). 36px drawn, `hitSlop` 4
+ * makes the touch area 44px. Idle: 1px `border` outline, `text` ink, no fill. Pressed: `selected`
+ * tint. ON with `fill` (Select in select mode): that solid fill. ON without: `selected` tint and a
+ * 2px `link` outline. Disabled: 0.45.
+ */
+export const SECONDARY_ROW_BUTTON = {
+    height: 36,
+    hitSlop: 4,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    onBorderWidth: 2,
+    borderRadius: 999,
+    gap: 5,
+    fontSize: 13,
+    fontWeight: '700',
+    lineHeight: 16,
+    disabledOpacity: 0.45,
+};
+/** One button of a secondary row (see SECONDARY_ROW_BUTTON). Children: an optional glyph and a Text. */
+export function SecondaryButton({ theme: t, on = false, fill, onPress, disabled, accessibilityLabel, testID, shrink, children, ...aria }) {
+    const S = SECONDARY_ROW_BUTTON;
+    return (_jsx(Pressable, { onPress: onPress, disabled: disabled || !onPress, role: "button", "aria-pressed": aria['aria-pressed'], "aria-disabled": disabled || undefined, accessibilityLabel: accessibilityLabel, testID: testID, hitSlop: S.hitSlop, style: ({ pressed }) => [
+            row.base,
+            shrink ? row.shrink : null,
+            on && fill
+                ? { backgroundColor: fill, borderColor: fill, opacity: pressed ? 0.7 : 1 }
+                : on
+                    ? { backgroundColor: t.selected, borderColor: t.link, borderWidth: S.onBorderWidth, paddingHorizontal: S.paddingHorizontal - (S.onBorderWidth - S.borderWidth) }
+                    : { backgroundColor: pressed ? t.selected : 'transparent', borderColor: t.border },
+            disabled ? row.disabled : null,
+        ], children: children }));
+}
+/** Text inside a SecondaryButton, in its idle ink. */
+export function SecondaryButtonText({ theme: t, children, on = false }) {
+    return (_jsx(Text, { style: [row.text, { color: on ? t.link : t.text }], numberOfLines: 1, children: children }));
+}
+const row = StyleSheet.create({
+    base: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: SECONDARY_ROW_BUTTON.gap,
+        height: SECONDARY_ROW_BUTTON.height,
+        paddingHorizontal: SECONDARY_ROW_BUTTON.paddingHorizontal,
+        borderWidth: SECONDARY_ROW_BUTTON.borderWidth,
+        borderRadius: SECONDARY_ROW_BUTTON.borderRadius,
+    },
+    shrink: { flexShrink: 1, minWidth: 0 },
+    text: {
+        fontSize: SECONDARY_ROW_BUTTON.fontSize,
+        fontWeight: SECONDARY_ROW_BUTTON.fontWeight,
+        lineHeight: SECONDARY_ROW_BUTTON.lineHeight,
+        flexShrink: 1,
+    },
+    disabled: { opacity: SECONDARY_ROW_BUTTON.disabledOpacity },
+});
 /**
  * The pill's metrics. Slim (2px + 1px border around a 16px line, 22px tall) so it sits in the
  * results line without growing it; `hitSlop` 8 keeps the touch area at 38px.

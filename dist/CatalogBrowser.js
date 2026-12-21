@@ -48,7 +48,7 @@ import { resolveTheme, tileShadow as baseTileShadow } from './theme';
 import { ThemeFilterBar } from './ThemeFilterBar';
 import { PixelGlyph, QuickScreen, isPlusLabel } from './QuickGlyph';
 import { count } from './counts';
-import { MultiSelectButton } from './SelectButton';
+import { MultiSelectButton, SecondaryButton, SecondaryButtonText } from './SelectButton';
 import { SORT_DEFAULT_DIR } from './query';
 /** Animated.delay for a LOOP: the stock delay is a timing with isInteraction true, which on web
  *  holds InteractionManager for the whole pause and freezes every FlatList (MIC-031). */
@@ -357,7 +357,7 @@ export function describeExpansions(list, shown = 4, prefix = 'Also searching:') 
     });
     return `${prefix} ${parts.join('; ')}`;
 }
-export function CatalogBrowser({ catalog, selectedCardId, onPickCard, onPickVUnion, onPickCards, pickCardsLabel, onAddAllResults, addAllMax = 1000, pickCardsActions, bigSelection = false, cardActions, quickAction, onCardTap, onOpenCard, footer, analytics, analyticsLocked, theme: themeProp, cardTileWidth = TARGET_TILE_W, taxTileHeight = TAX_TILE_H, initialSimilar, languages: languagesProp, showLanguageToggle = true, lockedFeatures, onLockedFeature, cardSize: cardSizeProp, onCardSizeChange, overlayTopInset = 0, renderSheetDone, featureRowLead, compactHeader = false, headless = false, dock = false, dockExtra, resultsAsPages = false, explainEmpty = false, moreCardActions, layout, onColorSearch, onThemeSearch, onSimilarWordsEvent, colorSearchLabel = 'Tri-Color Search', themeSearchLabel = 'Theme Search', themeSearchBusy = false, themeServer, themeTools: themeToolsProp, ownedIds, }) {
+export function CatalogBrowser({ catalog, selectedCardId, onPickCard, onPickVUnion, onPickCards, pickCardsLabel, onAddAllResults, addAllMax = 1000, addAllLabel, addAllInRow = false, secondaryRow = false, pickCardsActions, bigSelection = false, cardActions, quickAction, onCardTap, onOpenCard, footer, analytics, analyticsLocked, theme: themeProp, cardTileWidth = TARGET_TILE_W, taxTileHeight = TAX_TILE_H, initialSimilar, languages: languagesProp, showLanguageToggle = true, lockedFeatures, onLockedFeature, cardSize: cardSizeProp, onCardSizeChange, overlayTopInset = 0, renderSheetDone, featureRowLead, compactHeader = false, headless = false, dock = false, dockExtra, resultsAsPages = false, explainEmpty = false, moreCardActions, layout, onColorSearch, onThemeSearch, onSimilarWordsEvent, colorSearchLabel = 'Tri-Color Search', themeSearchLabel = 'Theme Search', themeSearchBusy = false, themeServer, themeTools: themeToolsProp, ownedIds, }) {
     const theme = useMemo(() => resolveTheme(themeProp), [themeProp]);
     // Card-tile size step (scales `cardTileWidth`). Seeded from the app's global `cardSize` prop when
     // given, else the session-sticky browseState. The toolbar toggle overrides locally; when the
@@ -1381,6 +1381,17 @@ export function CatalogBrowser({ catalog, selectedCardId, onPickCard, onPickVUni
     const addAllTotal = addAllDrains && !addAllOwnedCut ? Math.max(serverTotal, filteredCards.length) : filteredCards.length;
     const addAllOn = !!onAddAllResults && isCardLevel && !(themeServerActive && themeMore) && addAllTotal >= 2;
     const addAllCap = Math.max(1, addAllMax);
+    const addAllN = Math.min(addAllTotal, addAllCap);
+    const [metaRowW, setMetaRowW] = useState(0);
+    const fullWords = addAllLabel ? addAllLabel(addAllN, addAllTotal, false) : '';
+    // The full words, unless the row is too narrow for them beside Select and Clear (about 7.2px a
+    // character at 13px bold, the buttons' padding, and ~150px for Select, Clear and the gaps).
+    const addAllCompact = !!addAllLabel && addAllInRow && metaRowW > 0 && fullWords.length * 7.2 + 24 + 150 > metaRowW;
+    const addAllWords = addAllLabel
+        ? addAllCompact ? addAllLabel(addAllN, addAllTotal, true) : fullWords
+        : addAllTotal > addAllCap
+            ? `Add the first ${count(addAllCap)} to a binder`
+            : `Add all ${count(addAllTotal)} cards to a binder`;
     const [addAllBusy, setAddAllBusy] = useState(false);
     const runAddAll = async () => {
         if (!onAddAllResults || addAllBusy)
@@ -2049,10 +2060,18 @@ export function CatalogBrowser({ catalog, selectedCardId, onPickCard, onPickVUni
     // there as the only filled button in the chrome: the text links (Sort & filter, Clear) and the
     // outline chips (S/M/L) are settings; this one starts something.
     const selecting = multiSelectMode || selectedIds.length > 0;
-    const selectControl = canMultiSelect && isCardLevel && !analyticsView ? (selecting ? (_jsxs(_Fragment, { children: [_jsx(MultiSelectButton, { theme: theme, on: true, count: selectedIds.length, onLabel: selectedIds.length < 2 ? undefined : `Continue with ${count(selectedIds.length)}`, onPress: selectedIds.length < 2 ? undefined : () => setMultiOpen(true) }), _jsx(Pressable, { onPress: () => {
-                    setMultiSelectMode(false);
-                    clearSelection();
-                }, hitSlop: 8, role: "button", children: _jsx(Text, { style: styles.clear, children: "Cancel" }) })] })) : (_jsx(MultiSelectButton, { theme: theme, on: false, onPress: () => setMultiSelectMode(true), accessibilityLabel: "Select multiple cards" }))) : null;
+    // "Add all": on its own row under the context line, or (addAllInRow) in that line in place of
+    // the count, when the line is a results count (a search or similar cards). A set's breadcrumb
+    // keeps its own line, so there it stays on its own row.
+    const addAllShown = addAllOn && !analyticsView && !selecting && !headerAway;
+    const addAllRowHost = (searching && !(compactHeader && headerFolded)) || (!!similarTo && similarCards.length > 0);
+    const addAllButton = (inRow) => inRow && secondaryRow ? (_jsx(SecondaryButton, { theme: theme, onPress: () => void runAddAll(), disabled: addAllBusy, accessibilityLabel: addAllWords, testID: "browse-add-all", shrink: true, children: _jsx(SecondaryButtonText, { theme: theme, children: addAllBusy ? `Gathering ${count(addAllN)} cards…` : addAllWords }) })) : (_jsx(Pressable, { onPress: () => void runAddAll(), disabled: addAllBusy, style: [inRow ? styles.addAllInRow : styles.addAll, addAllBusy && { opacity: 0.6 }], role: "button", accessibilityLabel: addAllWords, testID: "browse-add-all", children: _jsx(Text, { style: [styles.addAllText, inRow && styles.addAllTextInRow], numberOfLines: inRow ? 2 : 1, children: addAllBusy ? `Gathering ${count(addAllN)} cards…` : addAllWords }) }));
+    /** Clear / Cancel / Retry in a results row: a text link, or (secondaryRow) the secondary button. */
+    const rowLink = (label, onPress) => secondaryRow ? (_jsx(SecondaryButton, { theme: theme, onPress: onPress, accessibilityLabel: label, children: _jsx(SecondaryButtonText, { theme: theme, children: label }) })) : (_jsx(Pressable, { onPress: onPress, hitSlop: 8, role: "button", children: _jsx(Text, { style: styles.clear, children: label }) }));
+    const selectControl = canMultiSelect && isCardLevel && !analyticsView ? (selecting ? (_jsxs(_Fragment, { children: [_jsx(MultiSelectButton, { theme: theme, variant: secondaryRow ? 'row' : 'pill', on: true, count: selectedIds.length, onLabel: selectedIds.length < 2 ? undefined : `Continue with ${count(selectedIds.length)}`, onPress: selectedIds.length < 2 ? undefined : () => setMultiOpen(true) }), rowLink('Cancel', () => {
+                setMultiSelectMode(false);
+                clearSelection();
+            })] })) : (_jsx(MultiSelectButton, { theme: theme, variant: secondaryRow ? 'row' : 'pill', on: false, onPress: () => setMultiSelectMode(true), accessibilityLabel: "Select multiple cards" }))) : null;
     // Sets | Analytics (or Cards | Analytics): rides the end of the breadcrumb line, unless Select
     // is on that line too and the screen is a phone's.
     const tabsOwnLine = compactBar && !!selectControl;
@@ -2345,7 +2364,7 @@ export function CatalogBrowser({ catalog, selectedCardId, onPickCard, onPickVUni
                         // The series count rides this bar at the top level (one row, not two: owner, 2026-10-25).
                         // No count under the compact header (michi, 2026-11-11: "remove the 17 series text. No text
                         // needed in this area at all"): the shelf itself shows what is there.
-                        lead: !compactHeader && !seriesId && !searching && !similarTo ? `${series.length} series` : undefined })) : null, searching && !(compactHeader && headerFolded) ? (_jsxs(View, { style: styles.metaRow, children: [_jsxs(Text, { style: styles.meta, numberOfLines: 1, children: [themeServerActive
+                        lead: !compactHeader && !seriesId && !searching && !similarTo ? `${series.length} series` : undefined })) : null, searching && !(compactHeader && headerFolded) ? (_jsxs(View, { style: styles.metaRow, onLayout: (e) => setMetaRowW(Math.round(e.nativeEvent.layout.width)), children: [addAllInRow && addAllShown ? addAllButton(true) : (_jsxs(Text, { style: styles.meta, numberOfLines: 1, children: [themeServerActive
                                         ? // The theme meter: the server's count (theme + words + frame + type), with the
                                             // device-only filters' cut shown as "N of M" once every hit is here.
                                             themeClamped
@@ -2359,7 +2378,7 @@ export function CatalogBrowser({ catalog, selectedCardId, onPickCard, onPickVUni
                                                 : `${filteredCards.length} of ${viewCards.length}`
                                             : serverClamped
                                                 ? `Top ${count(serverCards.length)} of ${count(serverTotal, 'match')}`
-                                                : `${count(serverTotal, 'result')}${serverLoading ? '…' : ''}`, queryEcho ? ` · ${queryEcho}` : '', foldSummary ? ` · ${foldSummary}` : ''] }), _jsxs(View, { style: styles.metaEnd, children: [selectControl, !selecting ? (_jsx(Pressable, { onPress: () => onChangeQuery(''), hitSlop: 8, children: _jsx(Text, { style: styles.clear, children: "Clear" }) })) : null] })] })) : similarTo ? (_jsxs(View, { style: styles.similarBar, children: [_jsxs(View, { style: styles.metaRow, children: [_jsx(Text, { style: styles.meta, numberOfLines: 1, children: similarTo.injected
+                                                : `${count(serverTotal, 'result')}${serverLoading ? '…' : ''}`, queryEcho ? ` · ${queryEcho}` : '', foldSummary ? ` · ${foldSummary}` : ''] })), _jsxs(View, { style: [styles.metaEnd, secondaryRow && styles.metaEndRow], children: [selectControl, !selecting ? (rowLink('Clear', () => onChangeQuery(''))) : null] })] })) : similarTo ? (_jsxs(View, { style: styles.similarBar, children: [_jsxs(View, { style: styles.metaRow, onLayout: (e) => setMetaRowW(Math.round(e.nativeEvent.layout.width)), children: [addAllInRow && addAllShown ? addAllButton(true) : (_jsx(Text, { style: styles.meta, numberOfLines: 1, children: similarTo.injected
                                             ? similarCards.length > 0
                                                 ? `${filteredCards.length} cards · ${similarTo.name}`
                                                 : similarBusy
@@ -2369,15 +2388,11 @@ export function CatalogBrowser({ catalog, selectedCardId, onPickCard, onPickVUni
                                                 ? `${filteredCards.length} cards similar to${similarTo.ids.length > 1 ? ' all of' : ''}${refineNote}:`
                                                 : similarBusy
                                                     ? 'Finding similar cards…'
-                                                    : 'No similar cards found.' }), _jsxs(View, { style: styles.metaEnd, children: [similarCards.length > 0 ? selectControl : null, !similarTo.injected && !similarBusy && similarCards.length === 0 ? (_jsx(Pressable, { onPress: () => runSimilar(similarSteps), hitSlop: 8, children: _jsx(Text, { style: styles.clear, children: "Retry" }) })) : null, !selecting ? (_jsx(Pressable, { onPress: clearSimilar, hitSlop: 8, children: _jsx(Text, { style: styles.clear, children: "Clear" }) })) : null] })] }), _jsx(ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: styles.similarThumbs, keyboardShouldPersistTaps: "handled", children: similarTo.ids.map((sid) => {
+                                                    : 'No similar cards found.' })), _jsxs(View, { style: styles.metaEnd, children: [similarCards.length > 0 ? selectControl : null, !similarTo.injected && !similarBusy && similarCards.length === 0 ? (rowLink('Retry', () => runSimilar(similarSteps))) : null, !selecting ? (rowLink('Clear', clearSimilar)) : null] })] }), _jsx(ScrollView, { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: styles.similarThumbs, keyboardShouldPersistTaps: "handled", children: similarTo.ids.map((sid) => {
                                     const src = findCard(sid);
                                     const uri = cardThumbUrl(sid, 245);
                                     return (_jsx(Pressable, { style: styles.similarThumb, onPress: () => src && setActionCard(src), children: uri ? (_jsx(Image, { source: { uri }, style: styles.cardImage, contentFit: "contain", cachePolicy: "memory-disk", recyclingKey: sid, transition: 80 })) : (_jsx(View, { style: styles.cardImageFallback, children: _jsx(Text, { style: styles.cardImageFallbackText, children: src?.name?.slice(0, 1) ?? '?' }) })) }, sid));
-                                }) })] })) : seriesId ? (selectControl || analyticsTabs ? (tabsOwnLine ? (_jsxs(_Fragment, { children: [_jsx(Breadcrumb, { styles: styles, crumbs: crumbs }), _jsxs(View, { style: styles.metaRow, children: [selecting ? _jsx(View, {}) : analyticsTabs, _jsx(View, { style: styles.metaEnd, children: selectControl })] })] })) : (_jsxs(View, { style: styles.metaRow, children: [_jsx(Breadcrumb, { styles: styles, crumbs: crumbs }), _jsxs(View, { style: styles.metaEnd, children: [selectControl, selecting ? null : analyticsTabs] })] }))) : (_jsx(Breadcrumb, { styles: styles, crumbs: crumbs }))) : taxBarOn || compactHeader ? null : (_jsxs(Text, { style: styles.meta, children: [series.length, " series"] })), searching && lockNotice ? (_jsx(Pressable, { onPress: () => onLockedFeature?.(isLocked(lockedFeatures, 'sortByValue') ? 'sortByValue' : 'priceFilter'), style: styles.lockNoticeRow, children: _jsx(Text, { style: styles.lockNotice, numberOfLines: 2, children: lockNotice }) })) : null] }), addAllOn && !analyticsView && !selecting && !headerAway ? (_jsx(Pressable, { onPress: () => void runAddAll(), disabled: addAllBusy, style: [styles.addAll, addAllBusy && { opacity: 0.6 }], role: "button", accessibilityLabel: addAllTotal > addAllCap ? `Add the first ${addAllCap} of ${addAllTotal} cards to a binder` : `Add all ${addAllTotal} cards to a binder`, testID: "browse-add-all", children: _jsx(Text, { style: styles.addAllText, numberOfLines: 1, children: addAllBusy
-                        ? `Gathering ${count(Math.min(addAllTotal, addAllCap))} cards…`
-                        : addAllTotal > addAllCap
-                            ? `Add the first ${count(addAllCap)} to a binder`
-                            : `Add all ${count(addAllTotal)} cards to a binder` }) })) : null, analyticsView ? (_jsx(ScrollView, { style: styles.list, contentContainerStyle: styles.analyticsContent, children: analyticsLocked ? (
+                                }) })] })) : seriesId ? (selectControl || analyticsTabs ? (tabsOwnLine ? (_jsxs(_Fragment, { children: [_jsx(Breadcrumb, { styles: styles, crumbs: crumbs }), _jsxs(View, { style: styles.metaRow, children: [selecting ? _jsx(View, {}) : analyticsTabs, _jsx(View, { style: styles.metaEnd, children: selectControl })] })] })) : (_jsxs(View, { style: styles.metaRow, children: [_jsx(Breadcrumb, { styles: styles, crumbs: crumbs }), _jsxs(View, { style: styles.metaEnd, children: [selectControl, selecting ? null : analyticsTabs] })] }))) : (_jsx(Breadcrumb, { styles: styles, crumbs: crumbs }))) : taxBarOn || compactHeader ? null : (_jsxs(Text, { style: styles.meta, children: [series.length, " series"] })), searching && lockNotice ? (_jsx(Pressable, { onPress: () => onLockedFeature?.(isLocked(lockedFeatures, 'sortByValue') ? 'sortByValue' : 'priceFilter'), style: styles.lockNoticeRow, children: _jsx(Text, { style: styles.lockNotice, numberOfLines: 2, children: lockNotice }) })) : null] }), addAllShown && !(addAllInRow && addAllRowHost) ? addAllButton(false) : null, analyticsView ? (_jsx(ScrollView, { style: styles.list, contentContainerStyle: styles.analyticsContent, children: analyticsLocked ? (
                 // Gated (e.g. guest): the app-supplied CTA replaces the analytics panels.
                 analyticsLocked) : catalog && analyticsScope === 'set' && setId ? (_jsx(SetAnalytics, { catalog: catalog, setId: setId, onOpenCard: openCard, theme: theme })) : catalog && analyticsScope === 'series' && seriesId ? (_jsx(SeriesAnalytics, { catalog: catalog, seriesId: seriesId, onOpenCard: openCard, theme: theme })) : null })) : paged ? (_jsxs(ScrollView, { style: styles.list, contentContainerStyle: [styles.pagedContent, !padPages && styles.pagedContentTop], testID: "results-pages", onLayout: (e) => {
                     const h = Math.round(e.nativeEvent.layout.height);
@@ -3098,6 +3113,7 @@ function makeStyles(t, taxTileHeight) {
         menuDone: { alignItems: 'center', paddingVertical: 8, borderRadius: 9, backgroundColor: t.accent },
         menuDoneText: { fontSize: 13, fontWeight: '700', color: t.accentText },
         metaEnd: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+        metaEndRow: { gap: 6, flexShrink: 0 },
         chipRow: { gap: 6, paddingRight: 8 },
         chip: {
             paddingHorizontal: 10,
@@ -3147,6 +3163,10 @@ function makeStyles(t, taxTileHeight) {
         meterHint: { fontSize: 12, color: t.subtext },
         footer: { paddingTop: 4 },
         addAll: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, marginBottom: 6, borderRadius: 999, borderWidth: 1, borderColor: t.border },
+        // In the results row: shrinks before Select and Clear do, so they keep their places.
+        addAllInRow: { flexShrink: 1, minHeight: 44, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: t.border },
+        // Two lines at most rather than an ellipsis: on a 320 px phone the count must still show.
+        addAllTextInRow: { fontSize: 13, lineHeight: 16, textAlign: 'center' },
         addAllText: { fontSize: 14, fontWeight: '600', color: t.link },
         loadMore: { alignSelf: 'center', marginTop: 8, marginBottom: 4, paddingVertical: 9, paddingHorizontal: 18, borderRadius: 999, borderWidth: 1, borderColor: t.border },
         loadMoreText: { fontSize: 13, fontWeight: '600', color: t.link },

@@ -79,6 +79,24 @@ interface CatalogBrowserProps {
     /** The most cards one "Add all" hands over (default 1000). */
     addAllMax?: number;
     /**
+     * The words on the "Add all" button: `n` cards it would hand over (at most `addAllMax`) of
+     * `total` matches. Default "Add all N cards to a binder" / "Add the first N to a binder". (0.9.105)
+     */
+    addAllLabel?: (n: number, total: number, compact: boolean) => string;
+    /**
+     * Put "Add all" in the results row, in place of the count line, beside Select and Clear,
+     * instead of on its own row under it. The count is in the button's label then; the row shows
+     * the count line as before whenever there is nothing to add. Default false. (michi MIC-091, 0.9.105)
+     */
+    addAllInRow?: boolean;
+    /**
+     * Add all, Select, Clear (and Cancel / Retry) in the results row as ONE secondary button style
+     * (SelectButton.tsx SECONDARY_ROW_BUTTON): outlined, 36px drawn with a 44px touch area, no accent
+     * fill; Select's ON state is a tint with a 2px link outline. Default false: the text links and the
+     * solid select pill as before. (michi MIC-091, 0.9.105)
+     */
+    secondaryRow?: boolean;
+    /**
      * App-supplied per-card action list for the tap sheet. Receives the browser's
      * `BrowserBuiltins` (findSimilar / viewSet / viewIllustrator, each present only when
      * applicable) so the app composes
@@ -392,5 +410,5 @@ export type SimilarWordsEvent = {
 };
 /** "Also searching: trash, junk, litter (+12)" — one clause per widened word. */
 export declare function describeExpansions(list: readonly SimilarExpansion[], shown?: number, prefix?: string): string;
-export declare function CatalogBrowser({ catalog, selectedCardId, onPickCard, onPickVUnion, onPickCards, pickCardsLabel, onAddAllResults, addAllMax, pickCardsActions, bigSelection, cardActions, quickAction, onCardTap, onOpenCard, footer, analytics, analyticsLocked, theme: themeProp, cardTileWidth, taxTileHeight, initialSimilar, languages: languagesProp, showLanguageToggle, lockedFeatures, onLockedFeature, cardSize: cardSizeProp, onCardSizeChange, overlayTopInset, renderSheetDone, featureRowLead, compactHeader, headless, dock, dockExtra, resultsAsPages, explainEmpty, moreCardActions, layout, onColorSearch, onThemeSearch, onSimilarWordsEvent, colorSearchLabel, themeSearchLabel, themeSearchBusy, themeServer, themeTools: themeToolsProp, ownedIds, }: CatalogBrowserProps): import("react").JSX.Element;
+export declare function CatalogBrowser({ catalog, selectedCardId, onPickCard, onPickVUnion, onPickCards, pickCardsLabel, onAddAllResults, addAllMax, addAllLabel, addAllInRow, secondaryRow, pickCardsActions, bigSelection, cardActions, quickAction, onCardTap, onOpenCard, footer, analytics, analyticsLocked, theme: themeProp, cardTileWidth, taxTileHeight, initialSimilar, languages: languagesProp, showLanguageToggle, lockedFeatures, onLockedFeature, cardSize: cardSizeProp, onCardSizeChange, overlayTopInset, renderSheetDone, featureRowLead, compactHeader, headless, dock, dockExtra, resultsAsPages, explainEmpty, moreCardActions, layout, onColorSearch, onThemeSearch, onSimilarWordsEvent, colorSearchLabel, themeSearchLabel, themeSearchBusy, themeServer, themeTools: themeToolsProp, ownedIds, }: CatalogBrowserProps): import("react").JSX.Element;
 export {};

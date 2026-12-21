@@ -57,10 +57,14 @@ export {
   contrastRatio,
   MULTI_SELECT_PILL,
   MultiSelectButton,
+  SecondaryButton,
+  SecondaryButtonText,
+  SECONDARY_ROW_BUTTON,
   multiSelectOnLabel,
   SelectGlyph,
   selectFill,
   type MultiSelectButtonProps,
+  type SecondaryButtonProps,
 } from './SelectButton';
 
 export {
