@@ -108,7 +108,8 @@ interface CatalogBrowserProps {
      * Optional inline quick action rendered as a compact corner pill on each card tile
      * (e.g. tcgscan-app's "＋" add, michi's quick-place). Return `undefined` to omit it for a
      * card. Its `label` should be short (a glyph or 1–2 chars) — it's tiny. Tapping it fires
-     * the action WITHOUT opening the sheet. Reuses the shared `CardAction` model.
+     * the action WITHOUT opening the sheet. Reuses the shared `CardAction` model. Its `onPress` may
+     * return `false` when nothing happened; the pill then skips its brief check.
      */
     quickAction?: (card: CatalogCard) => CardAction | undefined;
     /**

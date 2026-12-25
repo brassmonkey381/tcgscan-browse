@@ -20,7 +20,12 @@ export interface CardAction {
     label: string | ((card: CatalogCard) => string);
     /** primary → filled + first; destructive → danger tint; default → outline. */
     kind?: 'primary' | 'default' | 'destructive';
-    onPress: (card: CatalogCard) => void;
+    /**
+     * Run the action. A quick action (the corner pill) may return `false` to say nothing happened
+     * (nowhere to place the card, a question asked first): the pill then shows no check. Any other
+     * return, including none, shows the check as before.
+     */
+    onPress: (card: CatalogCard) => void | boolean;
     /** Hide this action for some cards (default: always shown). */
     available?: (card: CatalogCard) => boolean;
 }

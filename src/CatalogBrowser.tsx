@@ -569,7 +569,8 @@ interface CatalogBrowserProps {
    * Optional inline quick action rendered as a compact corner pill on each card tile
    * (e.g. tcgscan-app's "＋" add, michi's quick-place). Return `undefined` to omit it for a
    * card. Its `label` should be short (a glyph or 1–2 chars) — it's tiny. Tapping it fires
-   * the action WITHOUT opening the sheet. Reuses the shared `CardAction` model.
+   * the action WITHOUT opening the sheet. Reuses the shared `CardAction` model. Its `onPress` may
+   * return `false` when nothing happened; the pill then skips its brief check.
    */
   quickAction?: (card: CatalogCard) => CardAction | undefined;
   /**
@@ -4117,8 +4118,8 @@ function CardTile({
             style={[styles.cardQuick, quickPillSize(width), quickDone && styles.cardQuickDone]}
             hitSlop={6}
             onPress={() => {
-              quickAction.onPress(card);
-              setDoneId(card.id);
+              // The check means "done": only when the app did not say nothing happened (MIC-104).
+              if (quickAction.onPress(card) !== false) setDoneId(card.id);
             }}
             accessibilityLabel={typeof quickAction.label === 'string' ? quickAction.label : 'Quick action'}>
             {quickPixel && !quickDone ? <QuickScreen color={quickPixel} /> : null}
